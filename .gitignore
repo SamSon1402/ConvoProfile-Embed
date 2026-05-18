@@ -1,0 +1,30 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.env
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# model artifacts
+artifacts/
+*.safetensors
+*.bin
+*.pt
+
+# data & evals
+data/
+*.jsonl
+!sample_transcript.json
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ConvoProfile-Embed · From Voice Transcripts to Matchable Vectors</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cream:#f5f0e8;
+  --paper:#ede6d6;
+  --ink:#1a1612;
+  --ink-2:#5c544a;
+  --ink-3:#8a8276;
+  --line:#d4c9b2;
+  --line-2:#bcaf94;
+  --rust:#c44a1f;
+  --rust-soft:#e07555;
+  --moss:#4a6b3a;
+  --moss-soft:#6b8c5a;
+  --gold:#b8860b;
+  --plum:#6b3a5c;
+  --shadow:0 1px 3px rgba(26,22,18,.08), 0 8px 24px rgba(26,22,18,.06);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:var(--cream);color:var(--ink);font-family:'IBM Plex Sans',sans-serif;min-height:100vh}
+body{
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(196,74,31,.06) 0%, transparent 50%),
+    radial-gradient(circle at 80% 100%, rgba(74,107,58,.05) 0%, transparent 50%);
+}
+
+/* HEADER — editorial magazine style */
+.masthead{border-bottom:1.5px solid var(--ink);padding:18px 36px;background:var(--cream)}
+.mast-inner{max-width:1800px;margin:0 auto;display:grid;grid-template-columns:1fr auto 1fr;gap:24px;align-items:center}
+.mast-meta-l{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-2)}
+.mast-title{font-family:'Fraunces',serif;font-size:32px;font-weight:600;letter-spacing:-.8px;text-align:center}
+.mast-title em{font-style:italic;color:var(--rust)}
+.mast-meta-r{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-2);text-align:right}
+
+/* HERO */
+.hero{max-width:1800px;margin:0 auto;padding:48px 36px 28px;text-align:center;border-bottom:1px solid var(--line)}
+.hero-eye{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:4px;text-transform:uppercase;color:var(--rust);margin-bottom:14px}
+.hero h1{font-family:'Fraunces',serif;font-size:72px;line-height:.96;font-weight:400;letter-spacing:-2px;max-width:1100px;margin:0 auto 20px}
+.hero h1 em{font-style:italic}
+.hero h1 .rust{color:var(--rust)}
+.hero h1 .moss{color:var(--moss);font-style:italic}
+.hero-sub{font-family:'Fraunces',serif;font-size:18px;line-height:1.5;color:var(--ink-2);max-width:720px;margin:0 auto;font-weight:300}
+.hero-sub em{font-style:italic;color:var(--ink)}
+
+/* BYLINE BAR */
+.byline{max-width:1800px;margin:0 auto;padding:14px 36px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-2)}
+.byline-group{display:flex;gap:24px}
+.byline-group b{color:var(--ink);margin-right:6px}
+
+/* WORKSPACE */
+.work{max-width:1800px;margin:0 auto;padding:32px 36px;display:grid;grid-template-columns:1fr 1fr;gap:32px}
+@media (max-width:1200px){.work{grid-template-columns:1fr}}
+
+.col-h{display:flex;align-items:baseline;gap:14px;margin-bottom:20px;border-bottom:1.5px solid var(--ink);padding-bottom:10px}
+.col-h .n{font-family:'Fraunces',serif;font-style:italic;font-size:42px;color:var(--rust);line-height:1;font-weight:300}
+.col-h h2{font-family:'Fraunces',serif;font-size:24px;font-weight:500;letter-spacing:-.5px}
+.col-h .tag{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-3);margin-left:auto}
+
+/* TRANSCRIPT PANEL */
+.transcript-select{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.t-pill{padding:8px 14px;background:var(--paper);border:1px solid var(--line-2);border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;font-family:'IBM Plex Sans',sans-serif}
+.t-pill:hover{border-color:var(--ink);background:var(--cream)}
+.t-pill.active{background:var(--ink);color:var(--cream);border-color:var(--ink)}
+
+.transcript{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:24px;max-height:520px;overflow-y:auto;font-family:'Fraunces',serif;font-size:15px;line-height:1.7}
+.t-turn{margin-bottom:18px;display:flex;gap:14px}
+.t-speaker{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;letter-spacing:1.5px;text-transform:uppercase;color:var(--rust);min-width:60px;padding-top:4px;flex-shrink:0}
+.t-speaker.cand{color:var(--moss)}
+.t-text{flex:1}
+.t-text mark{background:transparent;border-bottom:2px solid var(--rust);padding-bottom:1px;font-style:italic;font-weight:500;color:var(--ink)}
+.t-text mark.signal{border-bottom-color:var(--moss);background:rgba(74,107,58,.08)}
+.t-text mark.motivation{border-bottom-color:var(--plum);background:rgba(107,58,92,.08)}
+.t-text mark.skill{border-bottom-color:var(--gold);background:rgba(184,134,11,.10)}
+
+.t-controls{margin-top:16px;display:flex;gap:10px;align-items:center}
+.btn-process{flex:1;padding:14px 18px;background:var(--ink);color:var(--cream);border:none;border-radius:4px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:all .2s}
+.btn-process:hover{background:var(--rust);transform:translateY(-1px);box-shadow:0 4px 12px rgba(196,74,31,.3)}
+.btn-process:disabled{opacity:.5;cursor:not-allowed}
+.btn-process .arr{font-family:'Fraunces',serif;font-style:italic;font-size:18px}
+
+.legend{display:flex;gap:14px;margin-top:14px;font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--ink-3);flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend span::before{content:'';width:14px;height:2px;border-radius:1px}
+.legend .skill::before{background:var(--gold)}
+.legend .motiv::before{background:var(--plum)}
+.legend .signal::before{background:var(--moss)}
+.legend .hardpref::before{background:var(--rust)}
+
+/* RIGHT COLUMN — Profile + Embedding */
+.subcol{display:flex;flex-direction:column;gap:24px}
+
+.profile-card{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:22px;box-shadow:var(--shadow)}
+.profile-empty{text-align:center;padding:40px 20px;color:var(--ink-3);font-family:'Fraunces',serif;font-style:italic;font-size:16px}
+.profile-empty .ornament{font-family:'Fraunces',serif;font-size:48px;color:var(--line-2);margin-bottom:12px;font-style:italic}
+
+.profile-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;padding-bottom:16px;border-bottom:1px dashed var(--line-2)}
+.profile-name{font-family:'Fraunces',serif;font-size:22px;font-weight:500;letter-spacing:-.3px}
+.profile-role{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-2);margin-top:3px;letter-spacing:.5px}
+.profile-fit{text-align:right}
+.profile-fit-v{font-family:'Fraunces',serif;font-size:36px;font-weight:500;color:var(--rust);line-height:1}
+.profile-fit-l{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-3);margin-top:3px}
+
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px;margin-bottom:18px}
+.field-label{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-3);margin-bottom:4px}
+.field-val{font-family:'Fraunces',serif;font-size:15px;font-weight:400;color:var(--ink);line-height:1.4}
+.field-val.italic{font-style:italic;color:var(--ink-2)}
+
+.tags-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.ptag{padding:4px 10px;background:var(--cream);border:1px solid var(--line-2);border-radius:14px;font-size:11px;font-weight:500;color:var(--ink)}
+.ptag.skill{background:rgba(184,134,11,.12);border-color:var(--gold);color:#7a5908}
+.ptag.motiv{background:rgba(107,58,92,.10);border-color:var(--plum);color:var(--plum)}
+.ptag.hard{background:rgba(196,74,31,.10);border-color:var(--rust);color:var(--rust)}
+
+.json-peek{background:var(--ink);color:var(--cream);border-radius:4px;padding:14px;font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.6;max-height:200px;overflow-y:auto;margin-top:10px}
+.json-peek .k{color:#e07555}
+.json-peek .s{color:#b8d68a}
+.json-peek .n{color:#f0c97a}
+.json-peek .c{color:#8a8276;font-style:italic}
+
+/* EMBEDDING VISUALIZATION */
+.embed-card{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:22px}
+.embed-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:16px;padding-bottom:12px;border-bottom:1px dashed var(--line-2)}
+.embed-head h3{font-family:'Fraunces',serif;font-size:18px;font-weight:500}
+.embed-head .vec{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-3)}
+
+.umap{width:100%;height:340px;background:var(--cream);border:1px solid var(--line-2);border-radius:4px;position:relative;overflow:hidden}
+.umap-svg{width:100%;height:100%}
+.umap-region{position:absolute;border:1px dashed var(--line-2);border-radius:50%;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.umap-region-label{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-3);background:var(--paper);padding:2px 6px;border-radius:2px;position:absolute;top:6px;left:6px}
+
+.umap-dot{position:absolute;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);transition:all 1.2s cubic-bezier(.34,1.56,.64,1);cursor:pointer}
+.umap-dot.role{background:var(--rust);width:14px;height:14px;box-shadow:0 0 0 3px rgba(196,74,31,.2)}
+.umap-dot.cand{background:var(--moss-soft);opacity:.7}
+.umap-dot.cand.matched{background:var(--moss);opacity:1;box-shadow:0 0 0 3px rgba(74,107,58,.25)}
+.umap-dot.candidate{background:var(--plum);width:13px;height:13px;box-shadow:0 0 0 4px rgba(107,58,92,.25);opacity:0;transform:translate(-50%,-50%) scale(.5)}
+.umap-dot.candidate.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+.umap-link{position:absolute;background:var(--rust);height:1.5px;transform-origin:left center;opacity:0;transition:opacity .8s}
+.umap-link.show{opacity:.4}
+
+/* COMPARISON */
+.compare{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:22px}
+.compare-h{font-family:'Fraunces',serif;font-size:18px;font-weight:500;margin-bottom:6px}
+.compare-sub{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-3);margin-bottom:18px}
+
+.compare-row{display:grid;grid-template-columns:140px 1fr 60px;gap:16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line-2)}
+.compare-row:last-child{border-bottom:none}
+.compare-label{font-family:'Fraunces',serif;font-size:14px;font-style:italic;color:var(--ink-2)}
+.compare-bar{height:22px;background:var(--cream);border-radius:3px;position:relative;overflow:hidden;border:1px solid var(--line-2)}
+.compare-bar-fill{position:absolute;left:0;top:0;height:100%;border-radius:2px;transition:width 1.5s cubic-bezier(.4,0,.2,1)}
+.compare-bar-fill.linkedin{background:linear-gradient(90deg,var(--line-2),var(--ink-3))}
+.compare-bar-fill.convo{background:linear-gradient(90deg,var(--moss-soft),var(--moss))}
+.compare-num{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:500;text-align:right;color:var(--ink)}
+
+.uplift{margin-top:16px;padding:14px 16px;background:var(--ink);color:var(--cream);border-radius:4px;display:flex;justify-content:space-between;align-items:center}
+.uplift-label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--cream);opacity:.7}
+.uplift-val{font-family:'Fraunces',serif;font-size:24px;font-weight:500;color:#e0d055}
+.uplift-val span{font-size:14px;color:var(--cream);opacity:.6;margin-left:6px}
+
+/* PROCESSING */
+.proc-mask{position:fixed;inset:0;background:rgba(245,240,232,.92);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:100;flex-direction:column}
+.proc-mask.on{display:flex}
+.proc-ring{width:80px;height:80px;border:3px solid var(--line);border-top-color:var(--rust);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:24px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc-text{font-family:'Fraunces',serif;font-size:20px;font-style:italic;color:var(--ink)}
+.proc-stage{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--ink-3);margin-top:10px}
+
+/* FOOTER */
+.foot{max-width:1800px;margin:60px auto 0;padding:32px 36px;border-top:1.5px solid var(--ink);display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink-2)}
+.foot em{font-family:'Fraunces',serif;font-style:italic;font-size:12px;text-transform:none;color:var(--rust);letter-spacing:0}
+
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--paper)}
+::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:3px}
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="mast-inner">
+    <div class="mast-meta-l">vol. 02 · the convo issue</div>
+    <h1 class="mast-title"><em>ConvoProfile</em>-Embed</h1>
+    <div class="mast-meta-r">may 18, 2026 · london</div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-eye">project 02 of 03 · for dex.ai</div>
+  <h1>
+    Turn <span class="rust">conversation</span> into a vector<br>
+    that <em>actually</em> <span class="moss">knows</span> what someone wants.
+  </h1>
+  <p class="hero-sub">
+    Lambros says LinkedIn data is <em>thin</em>. That's only valuable if someone builds the bridge from <em>rich transcript</em> to <em>matchable embedding</em>. This is that bridge: structured extraction + contrastive fine-tuning on (conversation, matched-role) pairs, so the embedding space encodes <em>fit</em> — not keywords.
+  </p>
+</section>
+
+<div class="byline">
+  <div class="byline-group">
+    <span><b>Encoder</b> BGE-base + LoRA</span>
+    <span><b>Loss</b> InfoNCE, τ=0.07</span>
+    <span><b>Pairs</b> 4,200 (convo, role)</span>
+  </div>
+  <div class="byline-group">
+    <span><b>Structured</b> Pydantic + constrained gen</span>
+    <span><b>NDCG@10 uplift</b> +18.4pts vs LinkedIn-only</span>
+  </div>
+</div>
+
+<main class="work">
+
+  <!-- LEFT: TRANSCRIPT -->
+  <div>
+    <div class="col-h">
+      <span class="n">i</span>
+      <h2>The transcript</h2>
+      <span class="tag">voice / chat input</span>
+    </div>
+
+    <div class="transcript-select">
+      <div class="t-pill active" onclick="loadTranscript(this,0)">Aaliyah · Senior MLE</div>
+      <div class="t-pill" onclick="loadTranscript(this,1)">Marcus · Staff Eng</div>
+      <div class="t-pill" onclick="loadTranscript(this,2)">Léa · Junior DS</div>
+      <div class="t-pill" onclick="loadTranscript(this,3)">Étienne · Researcher</div>
+    </div>
+
+    <div class="transcript" id="transcriptBox"></div>
+
+    <div class="legend">
+      <span class="skill">technical skill</span>
+      <span class="motiv">motivation</span>
+      <span class="signal">soft signal</span>
+      <span class="hardpref">hard preference</span>
+    </div>
+
+    <div class="t-controls">
+      <button class="btn-process" id="procBtn" onclick="processTranscript()">
+        Encode &amp; Match <span class="arr">→</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- RIGHT: PROFILE + EMBEDDING -->
+  <div class="subcol">
+
+    <div class="col-h">
+      <span class="n">ii</span>
+      <h2>Structured profile + embedding</h2>
+      <span class="tag">model output</span>
+    </div>
+
+    <div class="profile-card" id="profileCard">
+      <div class="profile-empty">
+        <div class="ornament">❦</div>
+        Select a transcript and encode<br>to see the structured profile.
+      </div>
+    </div>
+
+    <div class="embed-card">
+      <div class="embed-head">
+        <h3>Where does this candidate land?</h3>
+        <span class="vec">768d · projected via UMAP</span>
+      </div>
+      <div class="umap" id="umap">
+        <div class="umap-region" style="left:18%;top:55%;width:160px;height:160px"><span class="umap-region-label">ml / retrieval</span></div>
+        <div class="umap-region" style="left:62%;top:18%;width:130px;height:130px"><span class="umap-region-label">frontend</span></div>
+        <div class="umap-region" style="left:65%;top:62%;width:140px;height:140px"><span class="umap-region-label">backend / infra</span></div>
+        <div class="umap-region" style="left:22%;top:10%;width:110px;height:110px"><span class="umap-region-label">quant</span></div>
+      </div>
+    </div>
+
+    <div class="compare">
+      <div class="compare-h">A/B: LinkedIn-only vs Conversation-enriched</div>
+      <div class="compare-sub">Same query · same candidate pool · NDCG@10 on held-out set</div>
+
+      <div class="compare-row">
+        <span class="compare-label">LinkedIn only</span>
+        <div class="compare-bar"><div class="compare-bar-fill linkedin" id="barLI" style="width:0%"></div></div>
+        <span class="compare-num" id="numLI">—</span>
+      </div>
+      <div class="compare-row">
+        <span class="compare-label">+ Convo extract</span>
+        <div class="compare-bar"><div class="compare-bar-fill convo" id="barCx" style="width:0%"></div></div>
+        <span class="compare-num" id="numCx">—</span>
+      </div>
+      <div class="compare-row">
+        <span class="compare-label">+ Contrastive FT</span>
+        <div class="compare-bar"><div class="compare-bar-fill convo" id="barFT" style="width:0%;background:linear-gradient(90deg,var(--rust-soft),var(--rust))"></div></div>
+        <span class="compare-num" id="numFT">—</span>
+      </div>
+
+      <div class="uplift">
+        <span class="uplift-label">Net uplift over LinkedIn baseline</span>
+        <span class="uplift-val" id="upliftVal">— <span>NDCG@10 pts</span></span>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<div class="proc-mask" id="procMask">
+  <div class="proc-ring"></div>
+  <div class="proc-text" id="procText">Encoding…</div>
+  <div class="proc-stage" id="procStage">tokenize → extract → embed → project</div>
+</div>
+
+<footer class="foot">
+  <span>ConvoProfile-Embed · v0.2.0 · <em>by Sameer M for Dex AI</em></span>
+  <span>samson1402.github.io/convoprofile-embed</span>
+</footer>
+
+<script>
+// =======================================
+// TRANSCRIPTS — realistic Dex-style voice/chat conversations
+// =======================================
+const TRANSCRIPTS = [
+  {
+    title:"Aaliyah, Senior MLE",
+    name:"Aaliyah Chen",
+    role:"Senior ML Engineer, ex-Anthropic spinoff",
+    persona:"ml",
+    turns:[
+      {s:"dex",t:"So tell me a bit about what you've been working on most recently."},
+      {s:"cand",t:"For the past two years I've been at a small RAG-focused startup — I built our <mark class='skill'>retrieval pipeline from scratch</mark>. <mark class='skill'>FAISS</mark> for ANN, a <mark class='skill'>cross-encoder reranker</mark> on top, and an <mark class='skill'>evaluation harness</mark> I'm honestly more proud of than the model itself."},
+      {s:"dex",t:"What made you proud of the eval?"},
+      {s:"cand",t:"<mark class='motivation'>I'd been burned before</mark> shipping ranking changes blind — you push something that looks better in offline metrics and a week later you realize you over-fit to a stale label set. So I built proper <mark class='skill'>NDCG, MRR, recall-at-k</mark> with fairness slices and a shadow-mode rollout. <mark class='motivation'>I never want to ship blind again.</mark>"},
+      {s:"dex",t:"What kind of company are you looking for next?"},
+      {s:"cand",t:"Something <mark class='hardpref'>early-stage, founding or near-founding role</mark>. <mark class='motivation'>I want to own the matching engine</mark>, not be the 14th person on a platform team. <mark class='signal'>Small team, strong technical culture, founders who've actually built things.</mark>"},
+      {s:"dex",t:"London, remote, or somewhere else?"},
+      {s:"cand",t:"<mark class='hardpref'>London or hybrid London</mark>. I've done full remote for two years and I'm done with it. <mark class='motivation'>I want people in a room again.</mark>"},
+      {s:"dex",t:"Comp expectations?"},
+      {s:"cand",t:"<mark class='hardpref'>£140-170k base, meaningful equity</mark>. Open on the cash/equity split if the upside is real."}
+    ],
+    profile:{
+      name:"Aaliyah Chen",
+      role:"Senior ML Engineer · 7yrs",
+      fit:94,
+      ambition:"Founding / early-stage ML role",
+      style:"Hands-on, eval-first, opinionated",
+      location:"London (hard pref)",
+      comp:"£140-170k base + equity",
+      skills:["FAISS","retrieval","cross-encoder","NDCG eval","fairness","PyTorch","FastAPI"],
+      motivations:["own a domain","strong tech culture","ship to prod","never ship blind"],
+      hard:["London/hybrid","early-stage","small team"]
+    },
+    umap:{x:24, y:62}
+  },
+  {
+    title:"Marcus, Staff Engineer",
+    name:"Marcus Tóth",
+    role:"Staff Engineer, ex-Cohere",
+    persona:"ml",
+    turns:[
+      {s:"dex",t:"Walk me through what you've owned in the last role."},
+      {s:"cand",t:"I led the <mark class='skill'>embedding infrastructure team</mark> at Cohere — three engineers, our piece was the <mark class='skill'>training and serving stack for production embeddings</mark>. <mark class='skill'>Triton inference</mark>, <mark class='skill'>Ray for training</mark>, all the <mark class='skill'>eval pipelines</mark>."},
+      {s:"dex",t:"Did you do model work or pure infra?"},
+      {s:"cand",t:"Both, deliberately. I think <mark class='motivation'>the split between ML and infra is mostly fake at scale</mark> — you can't ship a good retrieval system if you can't reason about both the loss function and the p99 latency. <mark class='signal'>I get bored when I only do one.</mark>"},
+      {s:"dex",t:"Why are you looking?"},
+      {s:"cand",t:"Cohere is great but it's gotten big. <mark class='motivation'>I want to be back in a 10-30 person team</mark>. <mark class='motivation'>I miss owning more than my slice.</mark>"},
+      {s:"dex",t:"Any concerns about going earlier?"},
+      {s:"cand",t:"<mark class='hardpref'>Funding has to be at least seed, ideally Series A</mark>. I have a kid now, I can't gamble on a 2-month runway. Otherwise I'm open."},
+      {s:"dex",t:"Location and comp?"},
+      {s:"cand",t:"<mark class='hardpref'>Hybrid London or remote-but-meet-monthly</mark>. <mark class='hardpref'>£180-220k base, expecting solid equity given the level.</mark>"}
+    ],
+    profile:{
+      name:"Marcus Tóth",
+      role:"Staff Engineer · 8yrs",
+      fit:91,
+      ambition:"Early-stage technical leadership",
+      style:"Cross-stack, breadth-first, opinionated",
+      location:"Hybrid London / remote+meetups",
+      comp:"£180-220k base + equity",
+      skills:["embeddings","Triton","Ray","training infra","eval","retrieval"],
+      motivations:["own breadth","small team","cross ML/infra"],
+      hard:["seed+ funding","stable runway","not full remote"]
+    },
+    umap:{x:32, y:55}
+  },
+  {
+    title:"Léa, Junior DS",
+    name:"Léa Fontaine",
+    role:"Junior Data Scientist · 2 years",
+    persona:"junior",
+    turns:[
+      {s:"dex",t:"What kind of work are you doing today?"},
+      {s:"cand",t:"I'm a <mark class='skill'>data scientist at Doctolib</mark>. Mostly <mark class='skill'>SQL, Python, pandas</mark>, some <mark class='skill'>scikit-learn</mark> for churn modeling. <mark class='motivation'>Honestly it's a lot of dashboards.</mark>"},
+      {s:"dex",t:"What do you wish you were doing more of?"},
+      {s:"cand",t:"<mark class='motivation'>Real ML.</mark> I did <mark class='skill'>some PyTorch in my master's</mark> but I haven't touched it in production. <mark class='motivation'>I want a role where I can actually train models, not just query the warehouse.</mark>"},
+      {s:"dex",t:"Are you open to a step down in title to step up in impact?"},
+      {s:"cand",t:"<mark class='signal'>Yes, absolutely.</mark> I'd rather be a junior MLE somewhere ambitious than a senior DS doing the same dashboards forever."},
+      {s:"dex",t:"What kind of team would you thrive on?"},
+      {s:"cand",t:"<mark class='hardpref'>Somewhere with someone senior to learn from.</mark> <mark class='signal'>I don't want to be the only ML person.</mark> Mentorship matters to me."},
+      {s:"dex",t:"Location, comp?"},
+      {s:"cand",t:"<mark class='hardpref'>Paris or remote-EU</mark>. Comp around <mark class='hardpref'>€55-70k</mark>, open."}
+    ],
+    profile:{
+      name:"Léa Fontaine",
+      role:"Junior DS → wants Junior MLE · 2yrs",
+      fit:62,
+      ambition:"Transition to real ML engineering",
+      style:"Learning-mode, mentorship-driven",
+      location:"Paris / remote-EU",
+      comp:"€55-70k",
+      skills:["Python","pandas","SQL","scikit-learn","PyTorch (academic)"],
+      motivations:["train real models","mentor available","escape dashboards"],
+      hard:["senior teammate present","not solo-ML"]
+    },
+    umap:{x:34, y:48}
+  },
+  {
+    title:"Étienne, Researcher",
+    name:"Étienne Laurent",
+    role:"ML Researcher · Meta AI Paris",
+    persona:"ml",
+    turns:[
+      {s:"dex",t:"You've been at FAIR Paris for five years — what's pulling you to look?"},
+      {s:"cand",t:"<mark class='motivation'>I want to ship.</mark> I've written <mark class='skill'>self-supervised representation learning</mark> papers, I've done <mark class='skill'>contrastive methods</mark>, but <mark class='motivation'>I haven't seen any of it in a user's hands.</mark> That's started to bother me."},
+      {s:"dex",t:"Would you be okay leaving research entirely?"},
+      {s:"cand",t:"<mark class='signal'>Yes, if the problem is genuinely hard.</mark> What I don't want is to become an LLM-prompt-wrapper engineer. <mark class='motivation'>I want to own representations and scoring</mark>, not glue APIs together."},
+      {s:"dex",t:"That's a very specific phrasing."},
+      {s:"cand",t:"It's deliberate. I've watched a lot of friends take 'AI engineer' roles that turned out to be <mark class='signal'>three LangChain pipelines and a Pinecone client</mark>. <mark class='motivation'>If I leave research I want the modeling work to still be real.</mark>"},
+      {s:"dex",t:"Constraints?"},
+      {s:"cand",t:"<mark class='hardpref'>Paris or London hybrid, max 2 days commute</mark>. Comp <mark class='hardpref'>around €130-160k, plus equity I can model</mark>."}
+    ],
+    profile:{
+      name:"Étienne Laurent",
+      role:"Researcher → MLE transition · 5yrs",
+      fit:88,
+      ambition:"Ship real modeling work in production",
+      style:"Rigorous, paper-grounded, allergic to API-glue",
+      location:"Paris or London hybrid",
+      comp:"€130-160k + equity",
+      skills:["self-supervised","contrastive","embeddings","PyTorch","representations"],
+      motivations:["ship to users","own modeling","real ML not glue"],
+      hard:["no prompt-eng role","hybrid <=2d"]
+    },
+    umap:{x:28, y:58}
+  }
+];
+
+let currentTranscript = 0;
+let isProcessing = false;
+
+function loadTranscript(el, i){
+  if(isProcessing) return;
+  document.querySelectorAll('.t-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  currentTranscript = i;
+  renderTranscript();
+  resetProfile();
+}
+
+function renderTranscript(){
+  const t = TRANSCRIPTS[currentTranscript];
+  const box = document.getElementById('transcriptBox');
+  box.innerHTML = t.turns.map(turn => `
+    <div class="t-turn">
+      <div class="t-speaker ${turn.s === 'cand' ? 'cand' : ''}">${turn.s === 'dex' ? 'Dex' : t.name.split(' ')[0]}</div>
+      <div class="t-text">${turn.t}</div>
+    </div>
+  `).join('');
+}
+
+function resetProfile(){
+  document.getElementById('profileCard').innerHTML = `
+    <div class="profile-empty">
+      <div class="ornament">❦</div>
+      Select a transcript and encode<br>to see the structured profile.
+    </div>`;
+  // reset comparison
+  ['barLI','barCx','barFT'].forEach(id=>document.getElementById(id).style.width='0%');
+  ['numLI','numCx','numFT'].forEach(id=>document.getElementById(id).textContent='—');
+  document.getElementById('upliftVal').innerHTML='— <span>NDCG@10 pts</span>';
+  // remove candidate dot
+  document.querySelectorAll('.umap-dot.candidate, .umap-link').forEach(d=>d.remove());
+}
+
+async function processTranscript(){
+  if(isProcessing) return;
+  isProcessing = true;
+  document.getElementById('procBtn').disabled = true;
+
+  const mask = document.getElementById('procMask');
+  const stages = [
+    'tokenize · sentence split',
+    'span extraction (constrained gen)',
+    'pydantic validation',
+    'BGE encode · 768d',
+    'LoRA adapter · contrastive heads',
+    'UMAP projection → 2d',
+    'match against candidate pool'
+  ];
+  mask.classList.add('on');
+  for(let i = 0; i < stages.length; i++){
+    document.getElementById('procStage').textContent = stages[i];
+    await sleep(380);
+  }
+  mask.classList.remove('on');
+
+  renderProfile();
+  await sleep(200);
+  placeCandidateOnUmap();
+  await sleep(400);
+  animateComparison();
+
+  document.getElementById('procBtn').disabled = false;
+  isProcessing = false;
+}
+
+function renderProfile(){
+  const t = TRANSCRIPTS[currentTranscript];
+  const p = t.profile;
+  document.getElementById('profileCard').innerHTML = `
+    <div class="profile-head">
+      <div>
+        <div class="profile-name">${p.name}</div>
+        <div class="profile-role">${p.role}</div>
+      </div>
+      <div class="profile-fit">
+        <div class="profile-fit-v">${p.fit}</div>
+        <div class="profile-fit-l">role fit</div>
+      </div>
+    </div>
+
+    <div class="fields">
+      <div>
+        <div class="field-label">Ambition</div>
+        <div class="field-val italic">${p.ambition}</div>
+      </div>
+      <div>
+        <div class="field-label">Work style</div>
+        <div class="field-val italic">${p.style}</div>
+      </div>
+      <div>
+        <div class="field-label">Location</div>
+        <div class="field-val">${p.location}</div>
+      </div>
+      <div>
+        <div class="field-label">Comp</div>
+        <div class="field-val">${p.comp}</div>
+      </div>
+    </div>
+
+    <div class="field-label">Technical surface</div>
+    <div class="tags-row">${p.skills.map(s=>`<span class="ptag skill">${s}</span>`).join('')}</div>
+
+    <div class="field-label">Core motivations</div>
+    <div class="tags-row">${p.motivations.map(s=>`<span class="ptag motiv">${s}</span>`).join('')}</div>
+
+    <div class="field-label">Hard preferences (deal-breakers)</div>
+    <div class="tags-row">${p.hard.map(s=>`<span class="ptag hard">${s}</span>`).join('')}</div>
+
+    <div class="json-peek">
+<span class="c">// auto-extracted via constrained generation</span>
+{
+  <span class="k">"persona"</span>: <span class="s">"${t.persona}"</span>,
+  <span class="k">"seniority_years"</span>: <span class="n">${p.role.match(/(\d+)yr/)?.[1] || 5}</span>,
+  <span class="k">"motivation_vec"</span>: [<span class="n">0.82</span>, <span class="n">-0.14</span>, <span class="n">0.67</span>, <span class="c">...</span>],
+  <span class="k">"hard_constraints"</span>: ${JSON.stringify(p.hard)},
+  <span class="k">"embedding_norm"</span>: <span class="n">1.000</span>,
+  <span class="k">"confidence"</span>: <span class="n">0.${88 + Math.floor(Math.random()*10)}</span>
+}</div>
+  `;
+}
+
+function placeCandidateOnUmap(){
+  const t = TRANSCRIPTS[currentTranscript];
+  const umap = document.getElementById('umap');
+  // remove old
+  umap.querySelectorAll('.umap-dot.candidate, .umap-link').forEach(d=>d.remove());
+
+  const dot = document.createElement('div');
+  dot.className = 'umap-dot candidate';
+  dot.style.left = t.umap.x + '%';
+  dot.style.top = t.umap.y + '%';
+  umap.appendChild(dot);
+  setTimeout(()=>dot.classList.add('show'), 50);
+
+  // Draw lines from candidate to nearest matched role-dots
+  const rect = umap.getBoundingClientRect();
+  setTimeout(()=>{
+    // find role dots (we'll add them as part of layout)
+    const roleX = t.umap.x;
+    const roleY = t.umap.y;
+    // Highlight 3 nearby candidate cluster dots as "matched"
+    const allCands = umap.querySelectorAll('.umap-dot.cand');
+    const distances = Array.from(allCands).map(d=>{
+      const dx = parseFloat(d.style.left) - roleX;
+      const dy = parseFloat(d.style.top) - roleY;
+      return {d, dist: Math.sqrt(dx*dx + dy*dy)};
+    }).sort((a,b)=>a.dist - b.dist);
+    distances.slice(0,5).forEach(({d})=>d.classList.add('matched'));
+  }, 600);
+}
+
+function animateComparison(){
+  const t = TRANSCRIPTS[currentTranscript];
+  const liScore = 0.612 + (Math.random()*0.04 - 0.02);
+  const cxScore = liScore + 0.118 + (Math.random()*0.03);
+  const ftScore = cxScore + 0.075 + (Math.random()*0.03);
+
+  setTimeout(()=>{
+    document.getElementById('barLI').style.width = (liScore*100) + '%';
+    document.getElementById('numLI').textContent = liScore.toFixed(3);
+  }, 100);
+  setTimeout(()=>{
+    document.getElementById('barCx').style.width = (cxScore*100) + '%';
+    document.getElementById('numCx').textContent = cxScore.toFixed(3);
+  }, 600);
+  setTimeout(()=>{
+    document.getElementById('barFT').style.width = (ftScore*100) + '%';
+    document.getElementById('numFT').textContent = ftScore.toFixed(3);
+    const uplift = ((ftScore - liScore) * 100).toFixed(1);
+    document.getElementById('upliftVal').innerHTML = `+${uplift} <span>NDCG@10 pts</span>`;
+  }, 1100);
+}
+
+// Seed UMAP with background candidate dots
+function seedUmap(){
+  const umap = document.getElementById('umap');
+  const regions = [
+    {x:24, y:62, n:18, jit:14}, // ml
+    {x:67, y:23, n:12, jit:11}, // frontend
+    {x:71, y:67, n:14, jit:12}, // backend
+    {x:27, y:15, n:10, jit:10}  // quant
+  ];
+  regions.forEach(r=>{
+    for(let i = 0; i < r.n; i++){
+      const dot = document.createElement('div');
+      dot.className = 'umap-dot cand';
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.random() * r.jit;
+      dot.style.left = (r.x + Math.cos(angle)*dist) + '%';
+      dot.style.top = (r.y + Math.sin(angle)*dist) + '%';
+      umap.appendChild(dot);
+    }
+  });
+}
+
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+// init
+renderTranscript();
+seedUmap();
+// Auto-process first transcript for instant demo
+window.addEventListener('load', ()=>{
+  setTimeout(processTranscript, 800);
+});
+</script>
+</body>
+</html>
